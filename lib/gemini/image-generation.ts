@@ -3,7 +3,6 @@
  * Generate images via Imagen or Gemini fallback, and image editing
  */
 
-import fs from 'fs';
 import { getAI } from './client';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -23,6 +22,7 @@ export const generateImage = async (
 
     if (sourceImagePath) {
         // Image editing mode using Gemini with vision
+        const fs = await import('fs');
         const imageData = fs.readFileSync(sourceImagePath);
         const base64Image = imageData.toString('base64');
         const mimeType = sourceImagePath.endsWith('.png') ? 'image/png' : 'image/jpeg';

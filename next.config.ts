@@ -1,9 +1,6 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // ytdl-core uses Node.js native modules that need to be bundled server-side
-  serverExternalPackages: ["@distube/ytdl-core"],
-  
   // Security headers
   async headers() {
     return [

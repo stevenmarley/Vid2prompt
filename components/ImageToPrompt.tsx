@@ -6,15 +6,16 @@ interface ImageToPromptProps {
     darkMode?: boolean;
 }
 
-// Gemini model options for image analysis
-const GEMINI_MODELS = [
-    { id: 'gemini-3.1-pro-preview', name: 'Gemini 3.1 Pro', description: 'Most capable & intelligent', badge: 'NEWEST' },
-    { id: 'gemini-3.1-flash-preview', name: 'Gemini 3.1 Flash', description: 'Fastest next-gen model', badge: 'NEWEST' },
-    { id: 'gemini-3-pro-preview', name: 'Gemini 3 Pro', description: 'Powerful pro model', badge: 'NEW' },
-    { id: 'gemini-3-flash-preview', name: 'Gemini 3 Flash', description: 'Fast & capable', badge: 'NEW' },
-    { id: 'gemini-2.0-flash-exp', name: 'Gemini 2.0 Flash Exp', description: 'Experimental flash', badge: 'DEFAULT' },
-    { id: 'gemini-2.0-flash', name: 'Gemini 2.0 Flash', description: 'Fast & cost-effective', badge: 'FAST' },
+// Default model for image analysis
+const DEFAULT_IMAGE_MODEL = 'gemini-3.5-flash';
+
+// Fallback models to try when the primary model is overloaded (503)
+const FALLBACK_MODELS = [
+    'gemini-3-flash-preview',
 ] as const;
+
+const MAX_RETRIES = 2;
+const RETRY_DELAY_MS = 2000;
 
 interface SubjectDetails {
     mainSubject?: string;
@@ -105,6 +106,8 @@ interface PlatformPrompts {
     dallE?: string;
     stableDiffusion?: string;
     flux?: string;
+    gptImage?: string;
+    nanaBananaPro?: string;
     leonardo?: string;
 }
 
@@ -207,7 +210,7 @@ const CollapsibleSection: React.FC<{
     children: React.ReactNode;
     darkMode: boolean;
     defaultOpen?: boolean;
-}> = ({ title, children, darkMode, defaultOpen = false }) => {
+}> = ({ title, children, darkMode, defaultOpen = true }) => {
     const [isOpen, setIsOpen] = useState(defaultOpen);
 
     return (
@@ -263,10 +266,11 @@ export const ImageToPrompt: React.FC<ImageToPromptProps> = ({ darkMode = true })
     const [isAnalyzing, setIsAnalyzing] = useState(false);
     const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const [isRetryable, setIsRetryable] = useState(false);
     const [copiedField, setCopiedField] = useState<string | null>(null);
     const [isDragging, setIsDragging] = useState(false);
-    const [activePromptTab, setActivePromptTab] = useState<'full' | 'short' | 'midjourney' | 'dalle' | 'sd' | 'negative'>('full');
-    const [selectedModel, setSelectedModel] = useState<string>('gemini-3.1-flash-preview');
+    const [activePromptTab, setActivePromptTab] = useState<'full' | 'short' | 'midjourney' | 'dalle' | 'sd' | 'flux' | 'gptimage' | 'nanabananapro' | 'negative'>('full');
+
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     const handleImageSelect = useCallback((file: File) => {
@@ -326,29 +330,59 @@ export const ImageToPrompt: React.FC<ImageToPromptProps> = ({ darkMode = true })
 
         setIsAnalyzing(true);
         setError(null);
+        setIsRetryable(false);
 
-        try {
-            const formData = new FormData();
-            formData.append('image', selectedImage);
-            formData.append('model', selectedModel);
+        const modelsToTry = [DEFAULT_IMAGE_MODEL, ...FALLBACK_MODELS];
+        let lastError: string | null = null;
 
-            const response = await fetch(`/api/analyze-image-prompt`, {
-                method: 'POST',
-                body: formData
-            });
+        for (let i = 0; i < modelsToTry.length; i++) {
+            const model = modelsToTry[i];
+            try {
+                const formData = new FormData();
+                formData.append('image', selectedImage);
+                formData.append('model', model);
 
-            const result = await response.json();
+                const response = await fetch(`/api/analyze-image-prompt`, {
+                    method: 'POST',
+                    body: formData
+                });
 
-            if (!response.ok || !result.success) {
-                throw new Error(result.message || 'Analysis failed');
+                const result = await response.json();
+
+                // If 503/429 and we have fallback models left, retry with next model
+                if ((response.status === 503 || response.status === 429) && i < modelsToTry.length - 1) {
+                    console.warn(`Model ${model} unavailable (${response.status}), trying fallback...`);
+                    // Wait before retrying
+                    await new Promise(resolve => setTimeout(resolve, RETRY_DELAY_MS));
+                    continue;
+                }
+
+                if (!response.ok || !result.success) {
+                    const isServerOverload = response.status === 503 || response.status === 429;
+                    setIsRetryable(isServerOverload);
+                    throw new Error(result.message || 'Analysis failed');
+                }
+
+                setAnalysisResult(result.data);
+                setIsAnalyzing(false);
+                return; // Success, exit
+            } catch (err: any) {
+                lastError = err.message || 'Failed to analyze image';
+                // If it's a network error (not an API response), don't try fallbacks
+                if (!err.message?.includes('overload') && !err.message?.includes('demand') && !err.message?.includes('quota') && !err.message?.includes('unavailable') && i === 0) {
+                    // Check if it might still be retryable
+                    const lowerMsg = (err.message || '').toLowerCase();
+                    if (lowerMsg.includes('fetch') || lowerMsg.includes('network')) {
+                        setIsRetryable(true);
+                    }
+                    break;
+                }
             }
-
-            setAnalysisResult(result.data);
-        } catch (err: any) {
-            setError(err.message || 'Failed to analyze image');
-        } finally {
-            setIsAnalyzing(false);
         }
+
+        // All attempts failed
+        setError(lastError || 'Failed to analyze image. Please try again.');
+        setIsAnalyzing(false);
     };
 
     const copyToClipboard = async (text: string, field: string) => {
@@ -378,6 +412,9 @@ export const ImageToPrompt: React.FC<ImageToPromptProps> = ({ darkMode = true })
             case 'midjourney': return analysisResult.platformPrompts?.midjourney || analysisResult.fullPrompt || '';
             case 'dalle': return analysisResult.platformPrompts?.dallE || analysisResult.fullPrompt || '';
             case 'sd': return analysisResult.platformPrompts?.stableDiffusion || analysisResult.fullPrompt || '';
+            case 'flux': return analysisResult.platformPrompts?.flux || analysisResult.fullPrompt || '';
+            case 'gptimage': return analysisResult.platformPrompts?.gptImage || analysisResult.fullPrompt || '';
+            case 'nanabananapro': return analysisResult.platformPrompts?.nanaBananaPro || analysisResult.fullPrompt || '';
             case 'negative': return analysisResult.negativePrompt || '';
             default: return '';
         }
@@ -388,138 +425,12 @@ export const ImageToPrompt: React.FC<ImageToPromptProps> = ({ darkMode = true })
         { id: 'midjourney', label: 'Midjourney' },
         { id: 'dalle', label: 'DALL-E' },
         { id: 'sd', label: 'Stable Diffusion' },
+        { id: 'flux', label: 'Flux' },
+        { id: 'gptimage', label: 'GPT Image' },
+        { id: 'nanabananapro', label: 'Nano Banana Pro' },
         { id: 'negative', label: 'Negative' },
     ];
 
-    // Helper to generate Quick Summary text for copying
-    const getQuickSummaryText = (): string => {
-        if (!analysisResult) return '';
-        const parts = [
-            `Style: ${analysisResult.style || 'N/A'}`,
-            `Mood: ${analysisResult.mood || 'N/A'}`,
-            `Aspect Ratio: ${analysisResult.aspectRatio || 'N/A'}`,
-            `Quality: ${analysisResult.technicalQuality || 'N/A'}`
-        ];
-        return parts.join('\n');
-    };
-
-    // Helper to generate Tags text for copying
-    const getTagsText = (): string => {
-        if (!analysisResult?.tags) return '';
-        return analysisResult.tags.join(', ');
-    };
-
-    // Helper to generate Detailed Analysis text for copying
-    const getDetailedAnalysisText = (): string => {
-        if (!analysisResult) return '';
-        const sections: string[] = [];
-
-        if (analysisResult.subjectDetails) {
-            const s = analysisResult.subjectDetails;
-            const items = [
-                s.mainSubject && `Main Subject: ${s.mainSubject}`,
-                s.subjectType && `Subject Type: ${s.subjectType}`,
-                s.appearance && `Appearance: ${s.appearance}`,
-                s.pose && `Pose: ${s.pose}`,
-                s.expression && `Expression: ${s.expression}`,
-                s.clothing && `Clothing: ${s.clothing}`,
-                s.accessories && `Accessories: ${s.accessories}`,
-                s.action && `Action: ${s.action}`,
-                s.scale && `Scale: ${s.scale}`
-            ].filter(Boolean);
-            if (items.length) sections.push('## Subject & Character\n' + items.join('\n'));
-        }
-
-        if (analysisResult.lightingDetails) {
-            const l = analysisResult.lightingDetails;
-            const items = [
-                l.lightType && `Light Type: ${l.lightType}`,
-                l.direction && `Direction: ${l.direction}`,
-                l.quality && `Quality: ${l.quality}`,
-                l.temperature && `Temperature: ${l.temperature}`,
-                l.shadows && `Shadows: ${l.shadows}`,
-                l.highlights && `Highlights: ${l.highlights}`,
-                l.timeOfDay && `Time of Day: ${l.timeOfDay}`,
-                l.lightingSetup && `Lighting Setup: ${l.lightingSetup}`
-            ].filter(Boolean);
-            if (items.length) sections.push('## Lighting Analysis\n' + items.join('\n'));
-        }
-
-        if (analysisResult.colorAnalysis) {
-            const c = analysisResult.colorAnalysis;
-            const items = [
-                c.dominantColors?.length && `Dominant Colors: ${c.dominantColors.join(', ')}`,
-                c.colorPalette && `Color Palette: ${c.colorPalette}`,
-                c.colorScheme && `Color Scheme: ${c.colorScheme}`,
-                c.temperature && `Temperature: ${c.temperature}`,
-                c.contrast && `Contrast: ${c.contrast}`,
-                c.saturation && `Saturation: ${c.saturation}`,
-                c.colorGrading && `Color Grading: ${c.colorGrading}`,
-                c.accentColors && `Accent Colors: ${c.accentColors}`
-            ].filter(Boolean);
-            if (items.length) sections.push('## Color Palette\n' + items.join('\n'));
-        }
-
-        if (analysisResult.compositionDetails) {
-            const comp = analysisResult.compositionDetails;
-            const items = [
-                comp.cameraAngle && `Camera Angle: ${comp.cameraAngle}`,
-                comp.shotType && `Shot Type: ${comp.shotType}`,
-                comp.focalLength && `Focal Length: ${comp.focalLength}`,
-                comp.depthOfField && `Depth of Field: ${comp.depthOfField}`,
-                comp.perspective && `Perspective: ${comp.perspective}`,
-                comp.ruleOfThirds && `Rule of Thirds: ${comp.ruleOfThirds}`,
-                comp.leadingLines && `Leading Lines: ${comp.leadingLines}`,
-                comp.symmetry && `Symmetry: ${comp.symmetry}`,
-                comp.negativeSpace && `Negative Space: ${comp.negativeSpace}`,
-                comp.framingElements && `Framing Elements: ${comp.framingElements}`,
-                comp.foreground && `Foreground: ${comp.foreground}`,
-                comp.midground && `Midground: ${comp.midground}`,
-                comp.background && `Background: ${comp.background}`
-            ].filter(Boolean);
-            if (items.length) sections.push('## Composition & Camera\n' + items.join('\n'));
-        }
-
-        if (analysisResult.environmentDetails) {
-            const e = analysisResult.environmentDetails;
-            const items = [
-                e.locationType && `Location Type: ${e.locationType}`,
-                e.setting && `Setting: ${e.setting}`,
-                e.weather && `Weather: ${e.weather}`,
-                e.atmosphere && `Atmosphere: ${e.atmosphere}`,
-                e.season && `Season: ${e.season}`,
-                e.timeContext && `Time Context: ${e.timeContext}`,
-                e.backgroundElements?.length && `Background Elements: ${e.backgroundElements.join(', ')}`
-            ].filter(Boolean);
-            if (items.length) sections.push('## Environment & Setting\n' + items.join('\n'));
-        }
-
-        if (analysisResult.artisticStyle) {
-            const a = analysisResult.artisticStyle;
-            const items = [
-                a.artMedium && `Art Medium: ${a.artMedium}`,
-                a.renderStyle && `Render Style: ${a.renderStyle}`,
-                a.artistReference && `Artist Reference: ${a.artistReference}`,
-                a.genreStyle && `Genre Style: ${a.genreStyle}`,
-                a.influences && `Influences: ${a.influences}`
-            ].filter(Boolean);
-            if (items.length) sections.push('## Artistic Style\n' + items.join('\n'));
-        }
-
-        if (analysisResult.technicalDetails) {
-            const t = analysisResult.technicalDetails;
-            const items = [
-                t.resolution && `Resolution: ${t.resolution}`,
-                t.focusQuality && `Focus Quality: ${t.focusQuality}`,
-                t.noiseGrain && `Noise/Grain: ${t.noiseGrain}`,
-                t.lensEffects && `Lens Effects: ${t.lensEffects}`,
-                t.postProcessing && `Post Processing: ${t.postProcessing}`
-            ].filter(Boolean);
-            if (items.length) sections.push('## Technical Quality\n' + items.join('\n'));
-        }
-
-        return sections.join('\n\n');
-    };
 
     return (
         <div className="max-w-5xl mx-auto px-4 py-8">
@@ -604,44 +515,7 @@ export const ImageToPrompt: React.FC<ImageToPromptProps> = ({ darkMode = true })
                     </div>
                 </div>
 
-                {/* AI Model Selector */}
-                <div className="mb-6">
-                    <div className={`p-4 rounded-xl border transition-colors ${darkMode ? 'bg-gradient-to-br from-violet-900/20 to-purple-900/20 border-violet-700/50' : 'bg-gradient-to-br from-violet-50 to-purple-50 border-violet-200'}`}>
-                        <label className={`block text-sm font-semibold mb-3 flex items-center gap-2 ${darkMode ? 'text-violet-300' : 'text-violet-700'}`}>
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
-                            </svg>
-                            AI Model
-                        </label>
-                        <div className={`grid grid-cols-1 sm:grid-cols-2 gap-2 ${isAnalyzing ? 'opacity-50 pointer-events-none' : ''}`}>
-                            {GEMINI_MODELS.map((model) => (
-                                <button
-                                    key={model.id}
-                                    onClick={() => setSelectedModel(model.id)}
-                                    disabled={isAnalyzing}
-                                    className={`p-3 rounded-lg text-left transition-all flex items-center justify-between ${selectedModel === model.id
-                                        ? 'bg-violet-600 text-white shadow-lg shadow-violet-500/25'
-                                        : (darkMode ? 'bg-gray-800 hover:bg-gray-700 text-gray-300 border border-gray-700' : 'bg-white hover:bg-violet-50 text-gray-700 border border-gray-200')
-                                        } ${isAnalyzing ? 'cursor-not-allowed' : ''}`}
-                                >
-                                    <div>
-                                        <div className="font-medium text-sm">{model.name}</div>
-                                        <div className={`text-xs ${selectedModel === model.id ? 'text-violet-200' : (darkMode ? 'text-gray-500' : 'text-gray-400')}`}>{model.description}</div>
-                                    </div>
-                                    <span className={`text-[9px] font-bold px-2 py-0.5 rounded whitespace-nowrap ${selectedModel === model.id ? 'bg-white/20 text-white' :
-                                        model.badge === 'NEWEST' ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' :
-                                            model.badge === 'NEW' ? 'bg-pink-100 text-pink-700 dark:bg-pink-900/30 dark:text-pink-400' :
-                                                model.badge === 'FAST' ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' :
-                                                    model.badge === 'DEFAULT' ? 'bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-400' :
-                                                        'bg-gray-100 text-gray-600'
-                                        }`}>
-                                        {model.badge}
-                                    </span>
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-                </div>
+
 
                 {/* Analyze Button */}
                 <button
@@ -672,8 +546,32 @@ export const ImageToPrompt: React.FC<ImageToPromptProps> = ({ darkMode = true })
 
                 {/* Error */}
                 {error && (
-                    <div className="mt-4 p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 text-sm">
-                        {error}
+                    <div className="mt-4 p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-sm">
+                        <div className="flex items-start gap-3">
+                            <svg className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.732-.833-2.5 0L4.27 16.5c-.77.833.192 2.5 1.732 2.5z" />
+                            </svg>
+                            <div className="flex-1">
+                                <p className="text-red-500 font-medium">{error}</p>
+                                {isRetryable && (
+                                    <p className={`text-xs mt-1 ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+                                        All models were tried automatically. The service may be temporarily overloaded.
+                                    </p>
+                                )}
+                            </div>
+                            {isRetryable && (
+                                <button
+                                    onClick={handleAnalyze}
+                                    disabled={isAnalyzing}
+                                    className="flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium bg-red-500/20 hover:bg-red-500/30 text-red-400 transition-all"
+                                >
+                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                                    </svg>
+                                    Retry
+                                </button>
+                            )}
+                        </div>
                     </div>
                 )}
 
@@ -681,67 +579,6 @@ export const ImageToPrompt: React.FC<ImageToPromptProps> = ({ darkMode = true })
                 {analysisResult && (
                     <div className="mt-8 space-y-6">
 
-                        {/* Quick Summary */}
-                        <div className={`p-4 rounded-xl ${darkMode ? 'bg-gradient-to-r from-violet-900/30 to-purple-900/30 border border-violet-500/30' : 'bg-gradient-to-r from-violet-50 to-purple-50 border border-violet-200'}`}>
-                            <div className="flex items-center justify-between mb-3">
-                                <h3 className={`font-semibold ${darkMode ? 'text-white' : 'text-gray-900'}`}>Quick Summary</h3>
-                                <button
-                                    onClick={() => copyToClipboard(getQuickSummaryText(), 'quicksummary')}
-                                    className={`flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium transition-all ${copiedField === 'quicksummary'
-                                        ? 'bg-green-500 text-white'
-                                        : (darkMode ? 'bg-gray-700 hover:bg-gray-600 text-gray-300' : 'bg-gray-100 hover:bg-gray-200 text-gray-600')
-                                        }`}
-                                >
-                                    {copiedField === 'quicksummary' ? 'Copied!' : 'Copy'}
-                                </button>
-                            </div>
-                            <div className="flex flex-wrap items-center gap-2">
-                                <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm ${darkMode ? 'bg-gray-800/70 text-gray-200' : 'bg-white/80 text-gray-700'}`}>
-                                    <span className={`text-xs ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>Style:</span>
-                                    <span className="font-medium">{analysisResult.style}</span>
-                                </span>
-                                <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm ${darkMode ? 'bg-gray-800/70 text-gray-200' : 'bg-white/80 text-gray-700'}`}>
-                                    <span className={`text-xs ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>Mood:</span>
-                                    <span className="font-medium">{analysisResult.mood}</span>
-                                </span>
-                                <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm ${darkMode ? 'bg-gray-800/70 text-gray-200' : 'bg-white/80 text-gray-700'}`}>
-                                    <span className={`text-xs ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>Aspect:</span>
-                                    <span className="font-medium">{analysisResult.aspectRatio || 'N/A'}</span>
-                                </span>
-                                <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm ${darkMode ? 'bg-gray-800/70 text-gray-200' : 'bg-white/80 text-gray-700'}`}>
-                                    <span className={`text-xs ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>Quality:</span>
-                                    <span className="font-medium">{analysisResult.technicalQuality}</span>
-                                </span>
-                            </div>
-                        </div>
-
-                        {/* Tags */}
-                        {analysisResult.tags && analysisResult.tags.length > 0 && (
-                            <div className={`p-4 rounded-xl ${darkMode ? 'bg-gray-800/50 border border-gray-700' : 'bg-gray-50 border border-gray-200'}`}>
-                                <div className="flex items-center justify-between mb-2">
-                                    <div className={`text-sm font-semibold ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>Tags</div>
-                                    <button
-                                        onClick={() => copyToClipboard(getTagsText(), 'tags')}
-                                        className={`flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium transition-all ${copiedField === 'tags'
-                                            ? 'bg-green-500 text-white'
-                                            : (darkMode ? 'bg-gray-700 hover:bg-gray-600 text-gray-300' : 'bg-gray-100 hover:bg-gray-200 text-gray-600')
-                                            }`}
-                                    >
-                                        {copiedField === 'tags' ? 'Copied!' : 'Copy'}
-                                    </button>
-                                </div>
-                                <div className="flex flex-wrap gap-2">
-                                    {analysisResult.tags.map((tag, idx) => (
-                                        <span
-                                            key={idx}
-                                            className={`px-2 py-1 rounded-lg text-xs font-medium ${darkMode ? 'bg-gray-700 text-gray-300' : 'bg-gray-100 text-gray-600'}`}
-                                        >
-                                            {tag}
-                                        </span>
-                                    ))}
-                                </div>
-                            </div>
-                        )}
 
                         {/* Prompt Tabs */}
                         <div>
@@ -799,149 +636,7 @@ export const ImageToPrompt: React.FC<ImageToPromptProps> = ({ darkMode = true })
                             </div>
                         </div>
 
-                        {/* Detailed Analysis Sections */}
-                        <div className="space-y-3">
-                            <div className="flex items-center justify-between">
-                                <h3 className={`text-lg font-semibold ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                                    Detailed Analysis
-                                </h3>
-                                <button
-                                    onClick={() => copyToClipboard(getDetailedAnalysisText(), 'detailed')}
-                                    className={`flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium transition-all ${copiedField === 'detailed'
-                                        ? 'bg-green-500 text-white'
-                                        : (darkMode ? 'bg-gray-700 hover:bg-gray-600 text-gray-300' : 'bg-gray-100 hover:bg-gray-200 text-gray-600')
-                                        }`}
-                                >
-                                    {copiedField === 'detailed' ? 'Copied!' : 'Copy All'}
-                                </button>
-                            </div>
 
-                            {/* Subject Details */}
-                            {analysisResult.subjectDetails && (
-                                <CollapsibleSection title="Subject & Character" darkMode={darkMode} defaultOpen={true}>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6">
-                                        <DetailItem label="Main Subject" value={analysisResult.subjectDetails.mainSubject} darkMode={darkMode} />
-                                        <DetailItem label="Subject Type" value={analysisResult.subjectDetails.subjectType} darkMode={darkMode} />
-                                        <DetailItem label="Appearance" value={analysisResult.subjectDetails.appearance} darkMode={darkMode} />
-                                        <DetailItem label="Pose" value={analysisResult.subjectDetails.pose} darkMode={darkMode} />
-                                        <DetailItem label="Expression" value={analysisResult.subjectDetails.expression} darkMode={darkMode} />
-                                        <DetailItem label="Clothing" value={analysisResult.subjectDetails.clothing} darkMode={darkMode} />
-                                        <DetailItem label="Accessories" value={analysisResult.subjectDetails.accessories} darkMode={darkMode} />
-                                        <DetailItem label="Action" value={analysisResult.subjectDetails.action} darkMode={darkMode} />
-                                        <DetailItem label="Scale" value={analysisResult.subjectDetails.scale} darkMode={darkMode} />
-                                    </div>
-                                </CollapsibleSection>
-                            )}
-
-                            {/* Lighting Details */}
-                            {analysisResult.lightingDetails && (
-                                <CollapsibleSection title="Lighting Analysis" darkMode={darkMode}>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6">
-                                        <DetailItem label="Light Type" value={analysisResult.lightingDetails.lightType} darkMode={darkMode} />
-                                        <DetailItem label="Direction" value={analysisResult.lightingDetails.direction} darkMode={darkMode} />
-                                        <DetailItem label="Quality" value={analysisResult.lightingDetails.quality} darkMode={darkMode} />
-                                        <DetailItem label="Temperature" value={analysisResult.lightingDetails.temperature} darkMode={darkMode} />
-                                        <DetailItem label="Shadows" value={analysisResult.lightingDetails.shadows} darkMode={darkMode} />
-                                        <DetailItem label="Highlights" value={analysisResult.lightingDetails.highlights} darkMode={darkMode} />
-                                        <DetailItem label="Time of Day" value={analysisResult.lightingDetails.timeOfDay} darkMode={darkMode} />
-                                        <DetailItem label="Lighting Setup" value={analysisResult.lightingDetails.lightingSetup} darkMode={darkMode} />
-                                    </div>
-                                </CollapsibleSection>
-                            )}
-
-                            {/* Color Analysis */}
-                            {analysisResult.colorAnalysis && (
-                                <CollapsibleSection title="Color Palette" darkMode={darkMode}>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6">
-                                        <DetailItem label="Dominant Colors" value={analysisResult.colorAnalysis.dominantColors} darkMode={darkMode} />
-                                        <DetailItem label="Color Palette" value={analysisResult.colorAnalysis.colorPalette} darkMode={darkMode} />
-                                        <DetailItem label="Color Scheme" value={analysisResult.colorAnalysis.colorScheme} darkMode={darkMode} />
-                                        <DetailItem label="Temperature" value={analysisResult.colorAnalysis.temperature} darkMode={darkMode} />
-                                        <DetailItem label="Contrast" value={analysisResult.colorAnalysis.contrast} darkMode={darkMode} />
-                                        <DetailItem label="Saturation" value={analysisResult.colorAnalysis.saturation} darkMode={darkMode} />
-                                        <DetailItem label="Color Grading" value={analysisResult.colorAnalysis.colorGrading} darkMode={darkMode} />
-                                        <DetailItem label="Accent Colors" value={analysisResult.colorAnalysis.accentColors} darkMode={darkMode} />
-                                    </div>
-                                </CollapsibleSection>
-                            )}
-
-                            {/* Composition Details */}
-                            {analysisResult.compositionDetails && (
-                                <CollapsibleSection title="Composition & Camera" darkMode={darkMode}>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6">
-                                        <DetailItem label="Camera Angle" value={analysisResult.compositionDetails.cameraAngle} darkMode={darkMode} />
-                                        <DetailItem label="Shot Type" value={analysisResult.compositionDetails.shotType} darkMode={darkMode} />
-                                        <DetailItem label="Focal Length" value={analysisResult.compositionDetails.focalLength} darkMode={darkMode} />
-                                        <DetailItem label="Depth of Field" value={analysisResult.compositionDetails.depthOfField} darkMode={darkMode} />
-                                        <DetailItem label="Perspective" value={analysisResult.compositionDetails.perspective} darkMode={darkMode} />
-                                        <DetailItem label="Rule of Thirds" value={analysisResult.compositionDetails.ruleOfThirds} darkMode={darkMode} />
-                                        <DetailItem label="Leading Lines" value={analysisResult.compositionDetails.leadingLines} darkMode={darkMode} />
-                                        <DetailItem label="Symmetry" value={analysisResult.compositionDetails.symmetry} darkMode={darkMode} />
-                                        <DetailItem label="Negative Space" value={analysisResult.compositionDetails.negativeSpace} darkMode={darkMode} />
-                                        <DetailItem label="Framing Elements" value={analysisResult.compositionDetails.framingElements} darkMode={darkMode} />
-                                        <DetailItem label="Foreground" value={analysisResult.compositionDetails.foreground} darkMode={darkMode} />
-                                        <DetailItem label="Midground" value={analysisResult.compositionDetails.midground} darkMode={darkMode} />
-                                        <DetailItem label="Background" value={analysisResult.compositionDetails.background} darkMode={darkMode} />
-                                    </div>
-                                </CollapsibleSection>
-                            )}
-
-                            {/* Textures and Materials */}
-                            {analysisResult.texturesAndMaterials && (
-                                <CollapsibleSection title="Textures & Materials" darkMode={darkMode}>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6">
-                                        <DetailItem label="Textures" value={analysisResult.texturesAndMaterials.textures} darkMode={darkMode} />
-                                        <DetailItem label="Materials" value={analysisResult.texturesAndMaterials.materials} darkMode={darkMode} />
-                                        <DetailItem label="Surface Details" value={analysisResult.texturesAndMaterials.surfaceDetails} darkMode={darkMode} />
-                                        <DetailItem label="Skin Texture" value={analysisResult.texturesAndMaterials.skinTexture} darkMode={darkMode} />
-                                        <DetailItem label="Fabric Details" value={analysisResult.texturesAndMaterials.fabricDetails} darkMode={darkMode} />
-                                    </div>
-                                </CollapsibleSection>
-                            )}
-
-                            {/* Environment Details */}
-                            {analysisResult.environmentDetails && (
-                                <CollapsibleSection title="Environment & Setting" darkMode={darkMode}>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6">
-                                        <DetailItem label="Location Type" value={analysisResult.environmentDetails.locationType} darkMode={darkMode} />
-                                        <DetailItem label="Setting" value={analysisResult.environmentDetails.setting} darkMode={darkMode} />
-                                        <DetailItem label="Weather" value={analysisResult.environmentDetails.weather} darkMode={darkMode} />
-                                        <DetailItem label="Atmosphere" value={analysisResult.environmentDetails.atmosphere} darkMode={darkMode} />
-                                        <DetailItem label="Season" value={analysisResult.environmentDetails.season} darkMode={darkMode} />
-                                        <DetailItem label="Time Context" value={analysisResult.environmentDetails.timeContext} darkMode={darkMode} />
-                                        <DetailItem label="Background Elements" value={analysisResult.environmentDetails.backgroundElements} darkMode={darkMode} />
-                                    </div>
-                                </CollapsibleSection>
-                            )}
-
-                            {/* Artistic Style */}
-                            {analysisResult.artisticStyle && (
-                                <CollapsibleSection title="Artistic Style" darkMode={darkMode}>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6">
-                                        <DetailItem label="Art Medium" value={analysisResult.artisticStyle.artMedium} darkMode={darkMode} />
-                                        <DetailItem label="Render Style" value={analysisResult.artisticStyle.renderStyle} darkMode={darkMode} />
-                                        <DetailItem label="Artist Reference" value={analysisResult.artisticStyle.artistReference} darkMode={darkMode} />
-                                        <DetailItem label="Genre Style" value={analysisResult.artisticStyle.genreStyle} darkMode={darkMode} />
-                                        <DetailItem label="Influences" value={analysisResult.artisticStyle.influences} darkMode={darkMode} />
-                                    </div>
-                                </CollapsibleSection>
-                            )}
-
-                            {/* Technical Details */}
-                            {analysisResult.technicalDetails && (
-                                <CollapsibleSection title="Technical Quality" darkMode={darkMode}>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6">
-                                        <DetailItem label="Resolution" value={analysisResult.technicalDetails.resolution} darkMode={darkMode} />
-                                        <DetailItem label="Focus Quality" value={analysisResult.technicalDetails.focusQuality} darkMode={darkMode} />
-                                        <DetailItem label="Noise/Grain" value={analysisResult.technicalDetails.noiseGrain} darkMode={darkMode} />
-                                        <DetailItem label="Lens Effects" value={analysisResult.technicalDetails.lensEffects} darkMode={darkMode} />
-                                        <DetailItem label="Post Processing" value={analysisResult.technicalDetails.postProcessing} darkMode={darkMode} />
-                                    </div>
-                                </CollapsibleSection>
-                            )}
-
-
-                        </div>
 
                         {/* JSON Output */}
                         <CollapsibleSection title="Full JSON Output" darkMode={darkMode}>

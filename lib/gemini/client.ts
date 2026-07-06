@@ -4,7 +4,6 @@
  */
 
 import { GoogleGenAI } from "@google/genai";
-import path from 'path';
 
 // --- Constants ---
 export const INLINE_DATA_LIMIT_BYTES = 20 * 1024 * 1024; // 20MB limit for inline base64
@@ -29,10 +28,12 @@ export async function uploadAndWaitForProcessing(
   mimeType: string
 ): Promise<{ name: string; uri: string; mimeType: string; sizeBytes?: number }> {
   console.log('Uploading file to Gemini...');
+  // Use inline basename extraction instead of path.basename() for Cloudflare Workers compatibility
+  const displayName = filePath.split(/[\\/]/).pop() || filePath;
   const uploadResult = await ai.files.upload({
     file: filePath,
     config: {
-      displayName: path.basename(filePath),
+      displayName,
       mimeType,
     },
   });

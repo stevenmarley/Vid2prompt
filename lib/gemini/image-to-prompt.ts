@@ -3,7 +3,6 @@
  * Analyzes an image to extract a detailed prompt that could recreate it
  */
 
-import fs from 'fs';
 import { Type } from "@google/genai";
 import { getAI } from './client';
 
@@ -239,10 +238,12 @@ const IMAGE_PROMPT_SCHEMA = {
                 midjourney: { type: Type.STRING, description: "UNIQUE Midjourney prompt with --ar, --v 6.1, --style raw, --s, ::weights. Comma-separated descriptors." },
                 dallE: { type: Type.STRING, description: "UNIQUE DALL-E 3 prompt as flowing natural language narrative." },
                 stableDiffusion: { type: Type.STRING, description: "UNIQUE SD prompt with weighted tag format: (subject:1.3), quality tags like masterpiece, best quality, 8k." },
-                flux: { type: Type.STRING, description: "Prompt optimized for Flux model with natural flow" },
+                flux: { type: Type.STRING, description: "Prompt optimized for Flux model. Use natural descriptive language with technical photography/art terms. Flux excels with concise, well-structured prompts. Include style, subject, lighting, and composition details." },
+                gptImage: { type: Type.STRING, description: "Prompt optimized for GPT Image (ChatGPT/OpenAI image generation). Use clear, descriptive natural language. Be specific about style, mood, composition. GPT Image works best with detailed but conversational descriptions." },
+                nanaBananaPro: { type: Type.STRING, description: "Prompt optimized for Nano Banana Pro model. Use descriptive natural language with emphasis on visual quality keywords. Include style references, lighting details, and composition. Format similar to Flux but with additional quality boosters." },
                 leonardo: { type: Type.STRING, description: "Prompt for Leonardo AI with style emphasis" },
             },
-            required: ["midjourney", "dallE", "stableDiffusion"],
+            required: ["midjourney", "dallE", "stableDiffusion", "flux", "gptImage", "nanaBananaPro"],
         },
 
         // === SUGGESTED GENERATION PARAMETERS ===
@@ -327,6 +328,7 @@ export const analyzeImageForPrompt = async (
 ): Promise<AnyObj> => {
     const ai = getAI();
 
+    const fs = await import('fs');
     const imageData = fs.readFileSync(filePath);
     const base64Image = imageData.toString('base64');
 
@@ -414,12 +416,13 @@ COMPREHENSIVE IMAGE ANALYSIS - COMPLETE ALL SECTIONS
 
 10. PLATFORM-SPECIFIC PROMPTS (CRITICAL: EACH MUST BE COMPLETELY DIFFERENT)
      Generate UNIQUE, DISTINCT prompts for each platform. DO NOT copy the same text:
-     
-     - MIDJOURNEY: Use Midjourney syntax only! Format: descriptors separated by commas, end with parameters like --ar 16:9 --v 6.1 --style raw --s 250. Use ::2 weights for emphasis.
-     - DALL-E 3: Write as a rich narrative paragraph. No technical parameters. Focus on artistic description.
-     - STABLE DIFFUSION: Use weighted tag format ONLY. Example: "(portrait of woman:1.3), (red flowing hair:1.2), ((photorealistic:1.4)), masterpiece, best quality, 8k uhd".
-     - FLUX: Modern natural language with technical terms
-     - LEONARDO: Style-focused with model compatibility
+          - MIDJOURNEY: Use Midjourney syntax only! Format: descriptors separated by commas, end with parameters like --ar 16:9 --v 6.1 --style raw --s 250. Use ::2 weights for emphasis.
+      - DALL-E 3: Write as a rich narrative paragraph. No technical parameters. Focus on artistic description.
+      - STABLE DIFFUSION: Use weighted tag format ONLY. Example: "(portrait of woman:1.3), (red flowing hair:1.2), ((photorealistic:1.4)), masterpiece, best quality, 8k uhd".
+      - FLUX: Use concise, well-structured natural language with technical photography/art terms. Flux prefers clean descriptive prompts without special syntax. Include style, subject details, lighting, composition, and mood.
+      - GPT IMAGE: Write as a detailed but conversational description for OpenAI/ChatGPT image generation. Use clear natural language, be specific about style, mood, composition, colors, and lighting. No special syntax needed.
+      - NANO BANANA PRO: Use descriptive natural language with quality boosters. Include detailed subject description, style references, lighting setup, composition details, and quality keywords like "ultra detailed", "high resolution", "professional quality".
+      - LEONARDO: Style-focused with model compatibility
 
 11. GENERATION PARAMETERS
     Suggest optimal settings: aspect ratio, stylize/guidance values, recommended samplers.

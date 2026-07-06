@@ -3,15 +3,13 @@
  * Core video analysis, URL analysis, YouTube download, and result sanitization
  */
 
-import fs from 'fs';
-import path from 'path';
-import ytdl from '@distube/ytdl-core';
-import os from 'os';
-
 import { getAI, DEFAULT_MODEL, uploadAndWaitForProcessing, deleteUploadedFile, MAX_PROCESSING_TIME_MS } from './client';
 import { ANALYSIS_SCHEMA } from './schemas';
 import { cleanupEmptyValues, cleanupScene } from './cleanup';
 import { buildAnalysisPrompt } from './prompts';
+
+// Note: fs, path, os, and @distube/ytdl-core are imported dynamically inside
+// the functions that need them, for Cloudflare Workers compatibility.
 
 // --- YouTube Helpers ---
 
@@ -29,8 +27,15 @@ export const getYouTubeId = (url: string): string | null => {
 /**
  * Downloads a YouTube video to a temporary file.
  * Checks duration against limit before downloading.
+ * NOTE: This function requires Node.js and will not work on Cloudflare Workers.
  */
 export const downloadYouTubeVideo = async (url: string): Promise<string> => {
+    // Dynamic imports for Node.js-only modules
+    const fs = await import('fs');
+    const path = await import('path');
+    const os = await import('os');
+    const ytdl = (await import('@distube/ytdl-core')).default;
+
     console.log(`Getting video info for: ${url}`);
 
     try {
@@ -346,10 +351,13 @@ export const analyzeUrl = async (
         console.error("Analysis Error:", error);
         throw error;
     } finally {
-        if (tempFilePath && fs.existsSync(tempFilePath)) {
+        if (tempFilePath) {
             try {
-                fs.unlinkSync(tempFilePath);
-                console.log(`Cleaned up temp file: ${tempFilePath}`);
+                const fs = await import('fs');
+                if (fs.existsSync(tempFilePath)) {
+                    fs.unlinkSync(tempFilePath);
+                    console.log(`Cleaned up temp file: ${tempFilePath}`);
+                }
             } catch (cleanupErr) {
                 console.warn('Failed to cleanup temp file:', cleanupErr);
             }

@@ -6,9 +6,9 @@
 import { NextResponse } from 'next/server';
 import { checkAndConsumeQuota, checkAIRateLimit, getClientIP, type QuotaInfo } from './rate-limiter';
 import { classifyGeminiError } from './validators';
-import fs from 'fs/promises';
-import path from 'path';
-import os from 'os';
+
+// Note: fs, path, and os are imported dynamically inside functions that need them,
+// for Cloudflare Workers compatibility.
 
 /**
  * Check rate limits and quota, return error response if exceeded
@@ -84,6 +84,10 @@ export function geminiErrorResponse(
  * Save an uploaded file to a temporary location and return the path
  */
 export async function saveUploadedFile(file: File): Promise<string> {
+  const fs = await import('fs/promises');
+  const path = await import('path');
+  const os = await import('os');
+
   const uploadDir = path.join(os.tmpdir(), 'v2p-uploads');
   await fs.mkdir(uploadDir, { recursive: true });
 
@@ -103,6 +107,7 @@ export async function saveUploadedFile(file: File): Promise<string> {
 export async function cleanupFile(filePath: string | null | undefined): Promise<void> {
   try {
     if (filePath) {
+      const fs = await import('fs/promises');
       await fs.unlink(filePath);
     }
   } catch (e) {
