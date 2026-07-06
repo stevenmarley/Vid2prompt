@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Required for OpenNext Cloudflare deployment
+  output: "standalone",
+
   // Security headers
   async headers() {
     return [
