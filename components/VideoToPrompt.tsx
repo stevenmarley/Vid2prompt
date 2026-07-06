@@ -6,19 +6,6 @@ import { AnalysisResult as AnalysisResultType, Platform } from '@/types';
 import { AnalysisResult } from '@/components/AnalysisResult';
 
 type InputMode = 'FILE' | 'URL';
-type GeminiModel = string;
-
-// Model options with descriptions - ordered by generation (newest first)
-const GEMINI_MODELS = [
-    { id: 'gemini-3.1-pro-preview', name: 'Gemini 3.1 Pro', description: 'Most capable & intelligent', badge: 'NEWEST' },
-    { id: 'gemini-3-flash-preview', name: 'Gemini 3 Flash', description: 'Fast & capable', badge: 'NEW' },
-    { id: 'gemini-2.5-pro', name: 'Gemini 2.5 Pro', description: 'Best reasoning & detail', badge: 'QUALITY' },
-    { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash', description: 'Balanced performance', badge: 'BALANCED' },
-    { id: 'gemini-2.0-flash', name: 'Gemini 2.0 Flash', description: 'Fast & cost-effective', badge: 'FAST' },
-    { id: 'gemini-2.0-flash-lite', name: 'Gemini 2.0 Flash Lite', description: 'Fastest, lowest cost', badge: 'FASTEST' },
-    { id: 'gemini-1.5-pro', name: 'Gemini 1.5 Pro', description: 'Legacy pro model', badge: 'LEGACY' },
-    { id: 'gemini-1.5-flash', name: 'Gemini 1.5 Flash', description: 'Legacy fast model', badge: 'LEGACY' },
-] as const;
 
 interface VideoToPromptProps {
     onSaveToHistory?: (result: AnalysisResultType) => void;
@@ -29,7 +16,6 @@ export const VideoToPrompt: React.FC<VideoToPromptProps> = ({ onSaveToHistory })
     const [file, setFile] = useState<File | null>(null);
     const [url, setUrl] = useState('');
     const [platform, setPlatform] = useState<Platform>('General');
-    const [geminiModel, setGeminiModel] = useState<GeminiModel>('gemini-3-flash-preview');
     const [isAnalyzing, setIsAnalyzing] = useState(false);
     const [result, setResult] = useState<AnalysisResultType | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -191,9 +177,9 @@ export const VideoToPrompt: React.FC<VideoToPromptProps> = ({ onSaveToHistory })
         try {
             let data: AnalysisResultType;
             if (inputMode === 'FILE' && file) {
-                data = await analyzeVideo(file, platform, handleProgress, geminiModel);
+                data = await analyzeVideo(file, platform, handleProgress);
             } else {
-                data = await analyzeUrl(url, platform, handleProgress, geminiModel);
+                data = await analyzeUrl(url, platform, handleProgress);
             }
             setResult(data);
             if (onSaveToHistory) onSaveToHistory(data);
@@ -343,43 +329,7 @@ export const VideoToPrompt: React.FC<VideoToPromptProps> = ({ onSaveToHistory })
                             </p>
                         </div>
 
-                        {/* Gemini Model Selector */}
-                        <div className="bg-gradient-to-br from-blue-50 to-sky-50 dark:from-blue-900/20 dark:to-sky-900/20 p-4 rounded-xl border border-blue-200 dark:border-blue-700/50 transition-colors">
-                            <label className="block text-sm font-medium text-blue-700 dark:text-blue-300 mb-2 flex items-center gap-2">
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" /></svg>
-                                AI Model
-                            </label>
-                            <div className={`space-y-2 ${isAnalyzing ? 'opacity-50 pointer-events-none' : ''}`}>
-                                {GEMINI_MODELS.map((model) => (
-                                    <button
-                                        key={model.id}
-                                        onClick={() => setGeminiModel(model.id)}
-                                        disabled={isAnalyzing}
-                                        className={`w-full p-3 rounded-lg text-left transition-all flex items-center justify-between ${geminiModel === model.id
-                                            ? 'bg-brand-600 text-white shadow-lg shadow-brand-500/25'
-                                            : 'bg-white dark:bg-dark-800 text-gray-700 dark:text-gray-300 hover:bg-blue-100 dark:hover:bg-blue-900/30 border border-gray-200 dark:border-gray-700'
-                                            } ${isAnalyzing ? 'cursor-not-allowed' : ''}`}
-                                    >
-                                        <div>
-                                            <div className="font-medium text-sm">{model.name}</div>
-                                            <div className={`text-xs ${geminiModel === model.id ? 'text-blue-200' : 'text-gray-500'}`}>{model.description}</div>
-                                        </div>
-                                        <span className={`text-[9px] font-bold px-2 py-0.5 rounded ${geminiModel === model.id ? 'bg-white/20 text-white' :
-                                            model.badge === 'NEWEST' ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' :
-                                                model.badge === 'NEW' ? 'bg-pink-100 text-pink-700 dark:bg-pink-900/30 dark:text-pink-400' :
-                                                    model.badge === 'FASTEST' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400' :
-                                                        model.badge === 'FAST' ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' :
-                                                            model.badge === 'LEGACY' ? 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400' :
-                                                                model.badge === 'BALANCED' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' :
-                                                                    model.badge === 'QUALITY' ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400' :
-                                                                        'bg-gray-100 text-gray-600'
-                                            }`}>
-                                            {model.badge}
-                                        </span>
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
+
 
                         <button
                             onClick={handleAnalyze}

@@ -9,7 +9,7 @@ import path from 'path';
 // --- Constants ---
 export const INLINE_DATA_LIMIT_BYTES = 20 * 1024 * 1024; // 20MB limit for inline base64
 export const MAX_PROCESSING_TIME_MS = 600_000; // 10 minutes max wait time
-export const DEFAULT_MODEL = 'gemini-3.1-pro-preview';
+export const DEFAULT_MODEL = 'gemini-3.5-flash';
 
 // --- AI Client ---
 

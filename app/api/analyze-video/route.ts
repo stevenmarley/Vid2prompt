@@ -15,7 +15,6 @@ export async function POST(request: Request) {
     const formData = await request.formData();
     const file = formData.get('video') as File | null;
     const platform = validatePlatform(formData.get('platform') as string || 'General');
-    const model = (formData.get('model') as string) || 'gemini-3.1-pro-preview';
 
     // Validate video file
     if (!file) {
@@ -38,8 +37,8 @@ export async function POST(request: Request) {
     // Save file to temp
     filePath = await saveUploadedFile(file);
 
-    // Analyze with Gemini
-    const result = await analyzeVideo(filePath, file.type, platform, model);
+    // Analyze with Gemini (uses DEFAULT_MODEL from client.ts)
+    const result = await analyzeVideo(filePath, file.type, platform);
 
     return NextResponse.json({
       success: true,

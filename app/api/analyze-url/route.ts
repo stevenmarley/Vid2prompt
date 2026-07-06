@@ -9,7 +9,7 @@ export async function POST(request: Request) {
     if (!limits.allowed) return limits.response!;
 
     const body = await request.json();
-    const { url, platform: rawPlatform = 'General', model = 'gemini-3.1-pro-preview' } = body;
+    const { url, platform: rawPlatform = 'General' } = body;
 
     // Validate URL
     const urlValidation = validateUrl(url);
@@ -22,7 +22,8 @@ export async function POST(request: Request) {
     }
 
     const platform = validatePlatform(rawPlatform);
-    const result = await analyzeUrl(url, platform, model);
+    // Uses DEFAULT_MODEL from client.ts (gemini-3.5-flash)
+    const result = await analyzeUrl(url, platform);
 
     return NextResponse.json({
       success: true,

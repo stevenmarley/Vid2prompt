@@ -58,14 +58,12 @@ export const analyzeVideo = async (
   file: File,
   platform: Platform = 'General',
   onProgress?: (status: string) => void,
-  geminiModel: string = 'gemini-3.1-pro-preview'
 ): Promise<AnalysisResult> => {
   if (onProgress) onProgress('Uploading video to server...');
 
   const formData = new FormData();
   formData.append('video', file);
   formData.append('platform', platform);
-  formData.append('model', geminiModel);
 
   if (onProgress) onProgress('Analyzing with Gemini AI...');
 
@@ -86,7 +84,6 @@ export const analyzeUrl = async (
   url: string,
   platform: Platform = 'General',
   onProgress?: (status: string) => void,
-  geminiModel: string = 'gemini-3.1-pro-preview'
 ): Promise<AnalysisResult> => {
   if (onProgress) onProgress('Searching for video context...');
 
@@ -95,7 +92,7 @@ export const analyzeUrl = async (
     headers: {
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ url, platform, model: geminiModel }),
+    body: JSON.stringify({ url, platform }),
   });
 
   if (onProgress) onProgress('Formatting analysis...');
