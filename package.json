@@ -5,8 +5,7 @@
   "description": "AI-powered video analysis for prompt generation - Next.js unified app",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
-    "build:cf": "next build --no-turbopack",
+    "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
