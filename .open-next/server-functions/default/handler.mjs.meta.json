@@ -3693,12 +3693,12 @@
       "imports": [],
       "format": "cjs"
     },
-    ".open-next/server-functions/default/.next/server/app/api/health/route_client-reference-manifest.js": {
+    ".open-next/server-functions/default/.next/server/app/api/search/route_client-reference-manifest.js": {
       "bytes": 360,
       "imports": [],
       "format": "cjs"
     },
-    ".open-next/server-functions/default/.next/server/app/api/search/route_client-reference-manifest.js": {
+    ".open-next/server-functions/default/.next/server/app/api/health/route_client-reference-manifest.js": {
       "bytes": 360,
       "imports": [],
       "format": "cjs"
@@ -3767,14 +3767,14 @@
           "original": "C:\\Users\\62822\\Documents\\Projects\\VideoToPrompt\\.open-next\\server-functions\\default\\.next\\server\\app\\api\\analyze-url\\route_client-reference-manifest.js"
         },
         {
-          "path": ".open-next/server-functions/default/.next/server/app/api/health/route_client-reference-manifest.js",
-          "kind": "require-call",
-          "original": "C:\\Users\\62822\\Documents\\Projects\\VideoToPrompt\\.open-next\\server-functions\\default\\.next\\server\\app\\api\\health\\route_client-reference-manifest.js"
-        },
-        {
           "path": ".open-next/server-functions/default/.next/server/app/api/search/route_client-reference-manifest.js",
           "kind": "require-call",
           "original": "C:\\Users\\62822\\Documents\\Projects\\VideoToPrompt\\.open-next\\server-functions\\default\\.next\\server\\app\\api\\search\\route_client-reference-manifest.js"
+        },
+        {
+          "path": ".open-next/server-functions/default/.next/server/app/api/health/route_client-reference-manifest.js",
+          "kind": "require-call",
+          "original": "C:\\Users\\62822\\Documents\\Projects\\VideoToPrompt\\.open-next\\server-functions\\default\\.next\\server\\app\\api\\health\\route_client-reference-manifest.js"
         },
         {
           "path": ".open-next/server-functions/default/.next/server/app/api/quota/route_client-reference-manifest.js",
@@ -12260,10 +12260,10 @@
         ".open-next/server-functions/default/.next/server/app/api/analyze-url/route_client-reference-manifest.js": {
           "bytesInOutput": 533
         },
-        ".open-next/server-functions/default/.next/server/app/api/health/route_client-reference-manifest.js": {
+        ".open-next/server-functions/default/.next/server/app/api/search/route_client-reference-manifest.js": {
           "bytesInOutput": 518
         },
-        ".open-next/server-functions/default/.next/server/app/api/search/route_client-reference-manifest.js": {
+        ".open-next/server-functions/default/.next/server/app/api/health/route_client-reference-manifest.js": {
           "bytesInOutput": 518
         },
         ".open-next/server-functions/default/.next/server/app/api/quota/route_client-reference-manifest.js": {
