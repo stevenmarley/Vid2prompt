@@ -5,81 +5,86 @@ A web application for analyzing videos using Google Gemini AI.
 ### Prerequisites
 - **Node.js** (v18 or higher)
 - **npm** (comes with Node.js)
-- **ngrok** account (for public URL access)
 ---
 ## Installation
-### 1. Backend Setup
+
+### 1. Clone & Install
 ```bash
-cd backend
+git clone https://github.com/stevenmarley/Vid2prompt.git
+cd Vid2prompt
 npm install
-npm start
 ```
-### 2. Frontend Setup
+
+### 2. Configure Environment
 ```bash
-cd frontend
-npm install
+cp .env.example .env.local
+```
+Edit `.env.local` and add your Gemini API key.
+
+### 3. Run Development Server
+```bash
 npm run dev
 ```
+
 ---
-### Step 3: Start ngrok
-```bash
-cd D:\Ngrok; .\ngrok.exe http 5173
-ngrok http 3001
-ngrok http 5173
-```
 
 ## 🌐 Accessing the Application
 
-| Service  | URL                                          |
-| -------- | -------------------------------------------- |
-| Frontend | http://localhost:5173                        |
-| Backend  | http://localhost:3001                        |
-| ngrok    | Your ngrok URL (e.g., https://xxx.ngrok.app) |
+| Service     | URL                    |
+| ----------- | ---------------------- |
+| Development | http://localhost:3000   |
+| Production  | Your Cloudflare Pages URL |
 
 ---
 
 ## 📝 Quick Commands Summary
 
-| Terminal | Command                | Purpose               |
-| -------- | ---------------------- | --------------------- |
-| 1        | `cd backend && npm start` | Start backend server  |
-| 2        | `cd frontend && npm run dev` | Start frontend dev server |
-| 3        | `ngrok http 5173`      | Create public tunnel  |
+| Command              | Purpose                   |
+| -------------------- | ------------------------- |
+| `npm install`        | Install dependencies      |
+| `npm run dev`        | Start development server  |
+| `npm run build`      | Build for production      |
+
+---
+
+## ☁️ Deployment (Cloudflare Pages)
+
+1. Push your code to GitHub
+2. Connect your repository in [Cloudflare Pages Dashboard](https://dash.cloudflare.com/)
+3. Set build settings:
+   - **Build command**: `npm run build`
+   - **Build output directory**: `.next`
+   - **Framework preset**: Next.js
+4. Add environment variables in Cloudflare dashboard (e.g., `GEMINI_API_KEY`)
 
 ---
 
 ## ⚠️ Troubleshooting
 
-### ngrok "Blocked request" Error
-
-Add your ngrok domain to `frontend/vite.config.ts`:
-
-```typescript
-server: {
-  allowedHosts: ['your-subdomain.ngrok-free.app']
-}
-```
-
 ### CORS Errors
 
-Update `CORS_ORIGIN` in your backend `.env` file to include your ngrok URL:
+Make sure your Cloudflare Pages domain is properly configured. Next.js API routes run on the same origin, so CORS issues are typically not a problem with Cloudflare Pages deployment.
 
-```env
-CORS_ORIGIN=http://localhost:5173,https://your-subdomain.ngrok-free.app
-```
+### Build Errors
+
+Ensure all environment variables are set in the Cloudflare Pages dashboard under **Settings > Environment Variables**.
 
 ---
 
 ## 📁 Project Structure
 
 ```
-Video-To-Prompt-8-Responsive/
-├── backend/          # Express.js API server
-│   ├── index.js      # Main server file
-│   ├── routes/       # API routes
-│   └── .env          # Environment variables
-├── frontend/         # React + Vite app
-│   ├── src/          # Source code
-│   └── vite.config.ts
+VideoToPrompt/
+├── app/              # Next.js App Router
+│   ├── api/          # API routes
+│   ├── layout.tsx    # Root layout
+│   └── page.tsx      # Home page
+├── components/       # React components
+├── lib/              # Utility functions
+├── services/         # Service modules
+├── types/            # TypeScript types
+├── public/           # Static assets
+├── .env.example      # Environment template
+├── next.config.ts    # Next.js configuration
 └── README.md         # This file
 ```
