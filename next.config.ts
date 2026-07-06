@@ -1,6 +1,11 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Force Webpack for production builds — OpenNext Cloudflare doesn't support
+  // Turbopack's SSR chunk format yet (causes ChunkLoadError at runtime).
+  // Turbopack is still used for `next dev` automatically.
+  bundler: "webpack",
+
   // Security headers
   async headers() {
     return [
