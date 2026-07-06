@@ -1,0 +1,44 @@
+# Video-To-Prompt - Next.js .gitignore
+
+# Dependencies
+node_modules/
+
+# Next.js
+.next/
+out/
+
+# Environment files (CRITICAL - NEVER COMMIT)
+.env
+.env.local
+.env.*.local
+*.local
+
+# Build outputs
+dist/
+build/
+
+# Logs
+*.log
+npm-debug.log*
+
+# IDE/Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+# OS files
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.temp
+
+# Uploads
+uploads/*
+!uploads/.gitkeep
+
+# TypeScript
+*.tsbuildinfo
+next-env.d.ts
