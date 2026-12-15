@@ -42,3 +42,7 @@ uploads/*
 # TypeScript
 *.tsbuildinfo
 next-env.d.ts
+
+# OpenNext / Cloudflare build output
+.open-next/
+.wrangler/

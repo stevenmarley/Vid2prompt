@@ -2,7 +2,7 @@
   "name": "video-to-prompt",
   "version": "2.0.0",
   "private": true,
-  "description": "AI-powered video analysis for prompt generation - Next.js unified app",
+  "description": "Turn a reference video into a detailed AI video-generation prompt with Google Gemini",
   "scripts": {
     "dev": "next dev",
     "build": "next build --webpack",
@@ -30,5 +30,23 @@
     "tailwindcss": "^4",
     "typescript": "^5",
     "wrangler": "^4.107.0"
-  }
+  },
+  "license": "MIT",
+  "author": "stevenmarley",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/stevenmarley/Vid2prompt.git"
+  },
+  "homepage": "https://github.com/stevenmarley/Vid2prompt",
+  "bugs": {
+    "url": "https://github.com/stevenmarley/Vid2prompt/issues"
+  },
+  "keywords": [
+    "ai",
+    "gemini",
+    "video-to-prompt",
+    "prompt-engineering",
+    "nextjs",
+    "cloudflare"
+  ]
 }

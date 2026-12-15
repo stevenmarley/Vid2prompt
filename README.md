@@ -1,90 +1,80 @@
-# Video-To-Prompt
-A web application for analyzing videos using Google Gemini AI.
----
-## Quick Start
-### Prerequisites
-- **Node.js** (v18 or higher)
-- **npm** (comes with Node.js)
----
-## Installation
+# Vid2prompt
 
-### 1. Clone & Install
+Turn a reference video into a detailed, copy-ready prompt for AI video and image generators.
+
+Vid2prompt analyzes a video with Google Gemini and breaks it down scene by scene: subject and appearance, art style, camera angle and movement, lighting and color grade, atmosphere, audio, and negative prompts. The result is a structured master prompt you can paste into tools such as Google Veo, OpenAI Sora, Runway, Pika, Midjourney, or FLUX, plus per-scene JSON blocks if you want to remix individual shots.
+
+## Features
+
+- **Video to prompt** - upload a local video (MP4, MOV, AVI, WMV) or analyze from a URL
+- **Scene-by-scene analysis** - individual scene blocks with camera, style, and content details
+- **Audio analysis** - dialogue, music, and sound cues extracted alongside the visuals
+- **Image to prompt** - the same analysis pipeline for a single reference image
+- **Prompt variations and templates** - generate variations of an analysis, or apply quick and custom templates
+- **Prompt history** - past analyses saved locally in your browser, with favorites, search, and JSON export
+- **Compare mode** - view two analyses side by side
+- **Built-in guardrails** - per-IP daily quota and rate limiting for the Gemini endpoints
+
+## Tech stack
+
+- [Next.js](https://nextjs.org/) (App Router) and React
+- [Google Gemini API](https://ai.google.dev/) via `@google/genai`
+- Tailwind CSS
+- [OpenNext](https://opennext.js.org/cloudflare) for deployment on Cloudflare Workers
+
+## Getting started
+
+### Prerequisites
+
+- Node.js 18 or higher
+- A Google Gemini API key ([get one here](https://makersuite.google.com/app/apikey))
+
+### Install and run
+
 ```bash
 git clone https://github.com/stevenmarley/Vid2prompt.git
 cd Vid2prompt
 npm install
-```
-
-### 2. Configure Environment
-```bash
 cp .env.example .env.local
 ```
-Edit `.env.local` and add your Gemini API key.
 
-### 3. Run Development Server
+Edit `.env.local` and set your `GEMINI_API_KEY`. Optional settings (daily quota, rate limit, maximum video duration and size) are documented in `.env.example`.
+
 ```bash
 npm run dev
 ```
 
----
+Open http://localhost:3000.
 
-## 🌐 Accessing the Application
+### Other commands
 
-| Service     | URL                    |
-| ----------- | ---------------------- |
-| Development | http://localhost:3000   |
-| Production  | Your Cloudflare Pages URL |
+| Command           | Purpose                                  |
+| ----------------- | ---------------------------------------- |
+| `npm run build`   | Production build                         |
+| `npm run start`   | Serve the production build               |
+| `npm run lint`    | Lint with ESLint                         |
+| `npm run preview` | Build and preview on Cloudflare locally  |
+| `npm run deploy`  | Build and deploy to Cloudflare Workers   |
 
----
+## Deployment
 
-## 📝 Quick Commands Summary
+The app deploys to Cloudflare Workers through OpenNext. Set `GEMINI_API_KEY` as a secret in your Cloudflare environment, then run `npm run deploy`. The Worker name and bindings live in `wrangler.json`.
 
-| Command              | Purpose                   |
-| -------------------- | ------------------------- |
-| `npm install`        | Install dependencies      |
-| `npm run dev`        | Start development server  |
-| `npm run build`      | Build for production      |
-
----
-
-## ☁️ Deployment (Cloudflare Pages)
-
-1. Push your code to GitHub
-2. Connect your repository in [Cloudflare Pages Dashboard](https://dash.cloudflare.com/)
-3. Set build settings:
-   - **Build command**: `npm run build`
-   - **Build output directory**: `.next`
-   - **Framework preset**: Next.js
-4. Add environment variables in Cloudflare dashboard (e.g., `GEMINI_API_KEY`)
-
----
-
-## ⚠️ Troubleshooting
-
-### CORS Errors
-
-Make sure your Cloudflare Pages domain is properly configured. Next.js API routes run on the same origin, so CORS issues are typically not a problem with Cloudflare Pages deployment.
-
-### Build Errors
-
-Ensure all environment variables are set in the Cloudflare Pages dashboard under **Settings > Environment Variables**.
-
----
-
-## 📁 Project Structure
+## Project structure
 
 ```
-VideoToPrompt/
-├── app/              # Next.js App Router
-│   ├── api/          # API routes
-│   ├── layout.tsx    # Root layout
-│   └── page.tsx      # Home page
-├── components/       # React components
-├── lib/              # Utility functions
-├── services/         # Service modules
-├── types/            # TypeScript types
-├── public/           # Static assets
-├── .env.example      # Environment template
-├── next.config.ts    # Next.js configuration
-└── README.md         # This file
+app/            Next.js routes and API endpoints (analyze-video, analyze-url, ...)
+components/     UI components (VideoToPrompt, ImageToPrompt, PromptHistory, ...)
+lib/gemini/     Gemini client, prompts, schemas, and analysis modules
+lib/            Rate limiter, validators, API helpers
+services/       Client-side API wrappers
+types/          Shared TypeScript types
 ```
+
+## Contributing
+
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to get set up and what to include in a report.
+
+## License
+
+[MIT](LICENSE)
